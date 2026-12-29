@@ -1,0 +1,20 @@
+name: checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v jq || brew install jq
+      - run: tests/run
+      - name: a fresh Mac, set up as the README says, and undone again
+        run: |
+          ./install.sh
+          test -x ~/Applications/hq.app/Contents/MacOS/hq
+          zsh -ic 'hq help' | grep -q 'hq agent'
+          ./install.sh --remove
+          test ! -e ~/Applications/hq.app
+          ! grep -q hq.zsh ~/.zshrc

@@ -1,0 +1,15 @@
+#!/bin/zsh -f
+# All checks of hq, side by side. Nothing real is opened, no agent is started, and your own settings are not touched:
+# cmux, Zed, Claude and macOS's `open` are stand-ins, and the home folder is a scratch one.
+here=${0:A:h}; W=$(mktemp -d); trap 'command rm -rf $W' EXIT; integer bad=0
+export LC_ALL=en_US.UTF-8
+for f in $here/../{hq,agent}.zsh $here/../install.sh $here/../app/build.sh $here/../bin/hq-cmux; do /bin/zsh -n $f || bad=1; done
+all=(hq.zsh agent.zsh app.zsh install.zsh projects.py)
+for t in $all; do
+  ( if [[ $t == *.py ]]; then /usr/bin/python3 -I $here/$t; else /bin/zsh -f $here/$t; fi >$W/$t 2>&1 </dev/null; print $? >$W/$t.status ) &
+done
+wait
+for t in $all; do
+  if [[ $(<$W/$t.status) == 0 ]]; then tail -1 $W/$t; else (( bad++ )); cat $W/$t; fi
+done
+(( bad == 0 )) && print "All passed." || { print "Something failed."; exit 1 }

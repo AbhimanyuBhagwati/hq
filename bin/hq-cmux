@@ -1,0 +1,45 @@
+#!/bin/zsh -f
+# ─────────────────────────────────────────────────────────────────────────────
+#  hq-cmux — the part of `hq` that talks to cmux
+#
+#  cmux only takes commands from programs that were started inside it, and that is left as it is.
+#  So this runs inside cmux: `hq` calls it directly when it is typed in a cmux terminal, and from
+#  any other terminal `hq` hands cmux a two-line script (~/.cache/hq/open-….command) that calls it.
+#
+#    hq-cmux open  NAME FOLDER LAYOUT      the place for a folder: goes to it if it is open already,
+#                                          else makes it (LAYOUT is cmux's JSON for panes and tabs)
+#    hq-cmux agent NAME FOLDER COMMAND     one more row with one terminal that runs COMMAND
+#    --handover FILE in front of either    FILE is the script cmux was handed: it is removed, and the
+#                                          row cmux made to run it is closed again at the end
+#
+#  HQ_CLI names another cmux command line tool (for the checks).
+# ─────────────────────────────────────────────────────────────────────────────
+emulate -R zsh
+path+=(/opt/homebrew/bin /usr/local/bin /usr/bin /bin)
+export CMUX_QUIET=1
+cli=${HQ_CLI:-/Applications/cmux.app/Contents/Resources/bin/cmux}
+mine=$CMUX_WORKSPACE_ID handover=
+if [[ $1 == --handover ]]; then handover=$2; shift 2; [[ $handover == */hq/open-*.command ]] && command rm -f -- $handover; fi
+
+integer result=0
+case $1 in
+  open)
+    name=$2 dir=$3 layout=$4
+    # Open already? A row with this name whose terminal is in that folder (or below it).
+    ref=$($cli --json list-workspaces 2>/dev/null | jq -r --arg name $name --arg dir $dir '
+      first(.workspaces[]? | select(.custom_title == $name)
+            | select((.current_directory // "") as $at | $at == $dir or ($at | startswith($dir + "/")))
+            | .ref) // empty' 2>/dev/null)
+    if [[ -n $ref ]]; then $cli select-workspace --workspace $ref >/dev/null; result=$?
+    else $cli new-workspace --name $name --cwd $dir --layout $layout --focus true >/dev/null; result=$?
+    fi ;;
+  agent)
+    $cli new-workspace --name $2 --cwd $3 --command $4 --focus true >/dev/null; result=$? ;;
+  *)
+    print -u2 "hq-cmux: open NAME FOLDER LAYOUT | agent NAME FOLDER COMMAND"; result=2 ;;
+esac
+
+# Called through the handed-over script: the row cmux opened just to run it has done its job.
+# (--force, because that row still has a running program: this one.)
+[[ -n $handover && -n $mine ]] && $cli close-workspace --workspace $mine --force >/dev/null 2>&1
+exit $result

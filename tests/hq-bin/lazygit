@@ -1,0 +1,3 @@
+#!/bin/sh
+# only has to exist: hq adds the Git tab when lazygit is installed. Never run by the checks.
+exit 0

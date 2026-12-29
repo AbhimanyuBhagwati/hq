@@ -1,0 +1,3 @@
+#!/bin/zsh -f
+# stands in for macOS's open in the hq checks: writes down how it was called, opens nothing
+print -r -- "${(pj:\t:)@}" >> ${FAKE_OPEN_LOG:-/dev/null}

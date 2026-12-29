@@ -1,0 +1,6 @@
+#!/bin/zsh -f
+# stands in for the cmux app's command line tool in the hq checks: writes down how it was called,
+# and for "--json list-workspaces" prints the made-up rows in $FAKE_CMUX_ROWS
+print -r -- "${(pj:\t:)@}" >> ${FAKE_CMUX_LOG:-/dev/null}
+[[ "$1 $2" == "--json list-workspaces" && -r $FAKE_CMUX_ROWS ]] && cat $FAKE_CMUX_ROWS
+exit ${FAKE_CMUX_STATUS:-0}

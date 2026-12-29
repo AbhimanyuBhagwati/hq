@@ -1,0 +1,3 @@
+#!/bin/zsh -f
+# stands in for Zed's command line tool in the hq checks: writes down how it was called
+print -r -- "${(pj:\t:)@}" >> ${FAKE_ZED_LOG:-/dev/null}
