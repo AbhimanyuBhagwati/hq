@@ -1,0 +1,27 @@
+name: live
+on: { push: { branches: [live-try] } }
+jobs:
+  live:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v jq || brew install jq; brew install lazygit; brew install --cask cmux
+      - run: |
+          mkdir -p ~/bin ~/shop; printf '#!/bin/sh\necho "stand-in claude: $*"; exec cat\n' > ~/bin/claude; chmod +x ~/bin/claude
+          echo 'path=(~/bin /opt/homebrew/bin $path)' >> ~/.zshrc
+          git config --global user.name T; git config --global user.email t@example.com
+          cd ~/shop; git init -q; echo hi > a.txt; git add .; git commit -qm first; cd -
+          ./install.sh --no-app
+          S=/tmp/try.sock; C=/Applications/cmux.app/Contents/Resources/bin/cmux
+          open -g -a /Applications/cmux.app --env CMUX_ALLOW_SOCKET_OVERRIDE=1 --env CMUX_SOCKET_MODE=allowAll --env CMUX_SOCKET_PATH=$S
+          for i in $(seq 40); do test -S $S && break; sleep 1; done; sleep 5; ls -l $S
+          look() { screencapture -x /tmp/$1.png || true; $C --socket $S --json list-workspaces | tee /tmp/$1.json; echo; $C --socket $S tree --all || true; }
+          look 0-start
+          zsh -ic 'cd ~/shop && hq -t'; sleep 12; look 1-hq
+          zsh -ic 'cd ~/shop && hq -t'; sleep 8; look 2-again
+          zsh -ic 'cd ~/shop && hq agent fix-login make it faster'; sleep 12; look 3-agent
+          git -C ~/shop worktree list
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: live, path: "/tmp/*.png" }
